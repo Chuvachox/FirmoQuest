@@ -8,6 +8,23 @@ namespace BusinessSim;
 // Gestioneaza pauza, alegerea limbii, confirmarea zilei si evenimentele.
 public partial class GameScreen
 {
+    private void ConfirmStrategy(Session.StrategyDef strategy)
+    {
+        if (_activeOverlay != null)
+            return;
+
+        var col = Modal(strategy.Name);
+        AddStrategyEffects(col, strategy);
+        col.AddChild(Ui.Paragraph("Strategia rămâne activă până la sfârșitul partidei.", 17));
+        var confirm = Ui.Button(Locale.F("Confirmă · {0:N0} {1}", _session.StrategyPrice(), _session.Currency),
+            () => { CloseOverlay(); _session.ChooseStrategy(strategy.Id); }, ButtonKind.Primary, 17);
+        confirm.Name = "strategy-confirm";
+        col.AddChild(confirm);
+        var cancel = Ui.Button("Anulează", CloseOverlay, ButtonKind.Ghost, 17);
+        cancel.Name = "strategy-cancel";
+        col.AddChild(cancel);
+    }
+
     private void OnEndDay()
     {
         if (HasEvent || _session.State.Finished || _activeOverlay != null)

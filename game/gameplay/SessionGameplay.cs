@@ -43,6 +43,7 @@ public partial class Session
         State.ProfitHistory.Add(State.Profit);
 
         State.Day++;
+        AdvanceCompetitorsAfterDay(State.Day - 1);
         Notice = "";
 
         if (CheckEnd())

@@ -26,6 +26,9 @@ public partial class GameScreen
             col.AddChild(Ui.Caption(p.AutoSell ? "per contract livrat" : "per unitate", 16));
             int change = (int)Math.Round(100.0 * (price - p.BasePrice) / p.BasePrice);
             col.AddChild(Ui.Paragraph(Locale.F("{0:+0;-0;0}% față de prețul de bază", change), 16, change >= 0 ? ThemeColors.Green : ThemeColors.Gold));
+            int rivalPct = _session.CompetitorPressurePct(p.Id);
+            if (rivalPct > 0)
+                col.AddChild(Ui.Paragraph(Locale.F("Concurent: -{0}%", rivalPct), 15, ThemeColors.Gold));
             if (!p.AutoSell)
             {
                 int stock = _session.State.GetGood(p.Id);
@@ -44,6 +47,7 @@ public partial class GameScreen
             row.AddChild(card);
         }
         body.AddChild(row);
+        BuildCompetitors(body);
         body.AddChild(Ui.Title("Resurse în avans", 22));
         body.AddChild(Ui.Caption("Opțional: producția cumpără automat numai resursele lipsă. Cumpără aici dacă vrei să pregătești stocul.", 16));
         foreach (var resource in _session.Scenario.Resources)
@@ -61,6 +65,53 @@ public partial class GameScreen
             body.AddChild(r);
         }
     }
+    private void BuildCompetitors(VBoxContainer body)
+    {
+        if (!_session.HasCompetitors)
+            return;
+
+        body.AddChild(Ui.Title(Locale.T("Concurenți offline"), 22));
+        var active = _session.ActiveCompetitor;
+        if (active != null)
+        {
+            var product = _session.Scenario.FindProduct(active.SegmentId);
+            var banner = Ui.Paragraph(Locale.F("Azi: {0} apasă prețul la {1}: -{2}%",
+                active.Name, Locale.T(product?.Name ?? active.SegmentId), _session.State.ActiveCompetitorPressurePct), 18, ThemeColors.Gold);
+            banner.Name = "competitor-today";
+            body.AddChild(banner);
+            body.AddChild(Ui.Caption(Locale.T("Poți amâna vânzarea, schimba produsul sau miza pe marjă. Costurile și prețurile de cumpărare nu se schimbă."), 16));
+        }
+
+        var cards = Ui.Row(12);
+        foreach (var rival in _session.State.Competitors)
+        {
+            var profile = Session.FindCompetitorProfile(rival.Id);
+            bool isActive = rival.Id == _session.State.ActiveCompetitorId;
+            var (card, col) = Ui.Card("", isActive ? ThemeColors.Gold : Accent);
+            card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            card.Name = "competitor-" + rival.Id;
+            col.AddChild(Ui.Paragraph(rival.Name, 19));
+            if (profile != null)
+            {
+                col.AddChild(Ui.Paragraph(Locale.T(profile.RoleLabel), 16, ThemeColors.Green));
+                col.AddChild(Ui.Paragraph(Locale.T(profile.TradeoffLabel), 16, ThemeColors.TextDim));
+            }
+            col.AddChild(Ui.Paragraph(Locale.T(rival.LastAction), 16, isActive ? ThemeColors.Gold : ThemeColors.Text));
+            cards.AddChild(card);
+        }
+        body.AddChild(cards);
+
+        body.AddChild(Ui.Paragraph(Locale.T("Clasament după profit estimat"), 18));
+        int place = 1;
+        foreach (var standing in _session.CompetitorStandings())
+        {
+            string name = standing.IsPlayer ? Locale.T(standing.Name) : standing.Name;
+            body.AddChild(Ui.Paragraph($"{place}. {name}: {Ui.Money(standing.EstimatedProfit, _session.Currency)}", 16,
+                standing.IsPlayer ? ThemeColors.Green : ThemeColors.TextDim));
+            place++;
+        }
+    }
+
     private void BuildDevelopment(VBoxContainer body)
     {
         var summary = Ui.Row(12);
@@ -69,7 +120,8 @@ public partial class GameScreen
         if (_session.Scenario.Id == "agro")
             summary.AddChild(Ui.Chip(Locale.F("{0} loturi / parcela", _session.BatchLimit), "samanta", null, 17));
         body.AddChild(summary);
-        body.AddChild(Ui.Caption("Compara efectul inainte de cumparare. Viteza se aplica lucrarilor noi; recolta, preturile si costurile se recalculeaza automat.", 17));
+        BuildStrategies(body);
+        body.AddChild(Ui.Caption(Locale.T("Compara efectul inainte de cumparare. Viteza se aplica lucrarilor noi; recolta, preturile si costurile se recalculeaza automat."), 17));
         string[][] branches = _session.Scenario.Id == "agro" ? new[] {
             new[] { "irrigation", "fertilizer" }, new[] { "tractor", "land" }, new[] { "bio", "solar" }
         } : new[] { new[] { "workstations", "automation" }, new[] { "licenses", "team" }, new[] { "marketing", "remote" } };
@@ -113,6 +165,39 @@ public partial class GameScreen
             body.AddChild(row);
         }
     }
+    private void BuildStrategies(VBoxContainer body)
+    {
+        body.AddChild(Ui.Paragraph(Locale.T(_session.HasStrategy ? "Strategie activă" : "Strategii ale companiei"), 21));
+        if (_session.HasStrategy)
+        {
+            var strategy = _session.StrategyDefById(_session.ActiveStrategyId);
+            var (card, col) = Ui.Card("", ThemeColors.Green);
+            col.AddChild(Ui.Paragraph(Locale.T(strategy.Name), 19));
+            AddStrategyEffects(col, strategy);
+            body.AddChild(card);
+            return;
+        }
+
+        int price = _session.StrategyPrice();
+        foreach (var strategy in _session.Strategies)
+        {
+            var (card, col) = Ui.Card("", Accent);
+            col.AddChild(Ui.Paragraph(Locale.T(strategy.Name), 19));
+            AddStrategyEffects(col, strategy);
+            var button = Ui.Button(Locale.F("Alege · {0:N0} {1}", price, _session.Currency),
+                () => ConfirmStrategy(strategy), ButtonKind.Primary, 17);
+            button.Name = "strategy-" + strategy.Id;
+            col.AddChild(button);
+            body.AddChild(card);
+        }
+    }
+
+    private static void AddStrategyEffects(VBoxContainer col, Session.StrategyDef strategy)
+    {
+        col.AddChild(Ui.Paragraph(Locale.F("Avantaj: {0}", Locale.T(strategy.Benefit)), 17, ThemeColors.Green));
+        col.AddChild(Ui.Paragraph(Locale.F("Compromis: {0}", Locale.T(strategy.Tradeoff)), 17, ThemeColors.Gold));
+    }
+
     private void BuildTeam(VBoxContainer body)
     {
         body.AddChild(Ui.Caption("Bonusurile au un salariu zilnic. Angajarea cere un salariu în avans.", 18));

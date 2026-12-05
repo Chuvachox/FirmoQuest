@@ -156,6 +156,9 @@ public static partial class Locale
         m = Regex.Match(s, @"^Ai cumpărat: (.+)\.$");
         if (m.Success)
             return F("Ai cumpărat: {0}.", T(m.Groups[1].Value));
+        m = Regex.Match(s, @"^Ai ales specializarea: (.+)\.$");
+        if (m.Success)
+            return F("Ai ales specializarea: {0}.", T(m.Groups[1].Value));
         m = Regex.Match(s, @"^Ai angajat: (.+) \((\d+) bucăți, (\d+) (\S+)/zi\)\.$");
         if (m.Success)
             return F("Ai angajat: {0} ({1} bucăți, {2} {3}/zi).",
@@ -190,6 +193,9 @@ public static partial class Locale
         m = Regex.Match(r, @"^Îmbunătățire: (.+)$");
         if (m.Success)
             return F("Îmbunătățire: {0}", T(m.Groups[1].Value));
+        m = Regex.Match(r, @"^Specializare: (.+)$");
+        if (m.Success)
+            return F("Specializare: {0}", T(m.Groups[1].Value));
         m = Regex.Match(r, @"^Angajat: (.+) \(avans\)$");
         if (m.Success)
             return F("Angajat: {0} (avans)", T(m.Groups[1].Value));

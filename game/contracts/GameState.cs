@@ -16,13 +16,27 @@ public class Job
 public class TimedMod
 {
     public string Kind = "";     // price | cost | upkeep
-    public string Scope = "*";   // id produs/resursă sau "*"
+    public string Scope = "*";   // id produs/resursa sau "*"
     public double Value;
     public int DaysLeft;
     public string Source = "";
 
     public bool Matches(string kind, string scope) =>
         Kind == kind && (Scope == "*" || Scope == scope);
+}
+
+public class CompetitorState
+{
+    public string Id = "";
+    public string Name = "";
+    public string StrategyType = "";
+    public int LeagueTier = 1;
+    public string SegmentId = "";
+    public string LastAction = "";
+    public int PressurePct;
+    public int EstimatedProfit;
+    public int TurnsTaken;
+    public int LastTurnDay;
 }
 
 public class GameState
@@ -40,6 +54,17 @@ public class GameState
 
     public int TotalIncome;
     public int TotalExpenses;
+
+    // Specializarea de companie, goala in salvarile vechi si in partidele fara alegere.
+    public string StrategyId = "";
+
+    // Modul de concurenti offline, oprit implicit si absent in salvarile vechi.
+    public bool CompetitorsEnabled;
+    public List<CompetitorState> Competitors = new();
+    public string ActiveCompetitorId = "";
+    public string ActiveCompetitorSegmentId = "";
+    public int ActiveCompetitorPressurePct;
+    public int CompetitorTurnDay;
 
     public Dictionary<string, int> Resources = new();
     public Dictionary<string, int> Goods = new();

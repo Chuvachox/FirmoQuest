@@ -25,8 +25,11 @@ public partial class Main
         }
     }
 
+    private bool _offlineCompetitors;
+
     private void ShowMenu()
     {
+        _offlineCompetitors = false;
         var saved = (_qaMode && QaSavePath == null) || _galleryStep > 0 ? null : SaveGame.Read(_content, out _, QaSavePath);
         Show(new MainMenu(_content, ShowDifficulty, ShowHelp, QuitGame,
             saved != null && !saved.State.Finished ? () => Resume(saved) : null, _updates));
@@ -64,14 +67,14 @@ public partial class Main
         }, ShowMenu));
 
     private void ShowScenario() =>
-        Show(new ScenarioScreen(_content, _difficultyId, sc => StartGame(sc.Id),
-            ShowDifficulty));
+        Show(new ScenarioScreen(_content, _difficultyId, (sc, competitors) => StartGame(sc.Id, competitors),
+            ShowDifficulty, _offlineCompetitors, value => _offlineCompetitors = value));
 
     public Session Session => _session;
 
-    private void StartGame(string scenarioId)
+    private void StartGame(string scenarioId, bool competitors = false)
     {
-        _session = Session.NewGame(_content, scenarioId, _difficultyId, _qaMode ? 20261028 : null);
+        _session = Session.NewGame(_content, scenarioId, _difficultyId, _qaMode ? 20261028 : null, competitors);
 
         var screen = new GameScreen(_session, ShowMenu, ShowEnd, Persist);
         _gameScreen = screen;
@@ -83,7 +86,7 @@ public partial class Main
         var session = _session;
         Show(new EndScreen(
             session,
-            onRetry: () => StartGame(session.State.ScenarioId),
+            onRetry: () => StartGame(session.State.ScenarioId, session.State.CompetitorsEnabled),
             onMenu: ShowMenu));
     }
 

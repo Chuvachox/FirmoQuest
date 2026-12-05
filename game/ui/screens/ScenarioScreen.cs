@@ -10,17 +10,25 @@ public partial class ScenarioScreen : Control
 {
     private readonly Content _content;
     private readonly string _difficultyId;
-    private readonly Action<ScenarioDef> _onPick;
+    private readonly Action<ScenarioDef, bool> _onPick;
     private readonly Action _onBack;
+    private readonly Action<bool> _onCompetitorsChanged;
+    private bool _competitors;
 
     public ScenarioScreen(Content content, string difficultyId,
-        Action<ScenarioDef> onPick, Action onBack)
+        Action<ScenarioDef, bool> onPick, Action onBack,
+        bool competitors = false, Action<bool> onCompetitorsChanged = null)
     {
         _content = content;
         _difficultyId = difficultyId;
         _onPick = onPick;
         _onBack = onBack;
+        _competitors = competitors;
+        _onCompetitorsChanged = onCompetitorsChanged;
     }
+
+    private static string CompetitorsToggleText(bool on) =>
+        Locale.T(on ? "Concurenți offline: activ" : "Concurenți offline: oprit");
 
     public override void _Ready()
     {
@@ -34,6 +42,20 @@ public partial class ScenarioScreen : Control
         var diff = _content.Config.FindDifficulty(_difficultyId);
         if (diff != null)
             col.AddChild(Ui.Caption(Locale.F("Dificultate selectată: {0} - {1}", Locale.T(diff.Label), Locale.T(diff.Description)), 14));
+
+        var toggle = Ui.Button("Concurenți offline: oprit", () => { }, _competitors ? ButtonKind.Primary : ButtonKind.Normal, 15);
+        toggle.Name = "offline-competitors-toggle";
+        toggle.Text = CompetitorsToggleText(_competitors);
+        toggle.CustomMinimumSize = new Vector2(0, 44);
+        toggle.Pressed += () =>
+        {
+            _competitors = !_competitors;
+            toggle.Text = CompetitorsToggleText(_competitors);
+            Ui.ApplyButtonStyle(toggle, _competitors ? ButtonKind.Primary : ButtonKind.Normal);
+            _onCompetitorsChanged?.Invoke(_competitors);
+        };
+        col.AddChild(toggle);
+        col.AddChild(Ui.Caption(Locale.T("Trei concurenți fixi apasă pe rând prețul unui singur segment pe zi. Fără rețea și fără costuri noi."), 14));
 
         var row = Ui.Row(16);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -74,7 +96,7 @@ public partial class ScenarioScreen : Control
         body.AddChild(chips);
 
         body.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
-        var btn = Ui.Button(Locale.F("Joacă: {0}", Locale.T(sc.Short)), () => _onPick(sc), ButtonKind.Primary, 16);
+        var btn = Ui.Button(Locale.F("Joacă: {0}", Locale.T(sc.Short)), () => _onPick(sc, _competitors), ButtonKind.Primary, 16);
         btn.CustomMinimumSize = new Vector2(0, 48);
         btn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         body.AddChild(btn);

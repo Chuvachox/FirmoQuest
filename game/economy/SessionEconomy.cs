@@ -56,7 +56,7 @@ public partial class Session
         var r = Scenario.FindResource(id);
         if (r == null)
             return 0;
-        double m = (1 + Timed("cost", id)) * (1 - Math.Clamp(Bonus("costDown"), 0, 0.9));
+        double m = (1 + Timed("cost", id)) * (1 - Math.Clamp(Bonus("costDown"), 0, 0.9)) * StrategyCostMul;
         return Math.Max(1, (int)Math.Round(r.Price * m));
     }
 
@@ -71,15 +71,17 @@ public partial class Session
             phase += c;
 
         double fluctuation = 1 + 0.12 * Math.Sin(State.Day * 0.9 + phase * 0.7);
-        double m = (1 + Bonus("priceUp")) * (1 + Timed("price", id)) * fluctuation;
+        double m = (1 + Bonus("priceUp")) * (1 + Timed("price", id)) * fluctuation * StrategyPriceMul * CompetitorPriceMultiplier(id);
         return Math.Max(1, (int)Math.Round(p.BasePrice * m));
     }
 
     public int DailyUpkeep()
     {
+        // Multiplicatorul de strategie afecteaza doar costul fix, nu salariile.
         double fixedCost = Scenario.DailyUpkeep
             * (1 - Math.Clamp(Bonus("upkeepDown"), 0, 0.9))
-            * (1 + Timed("upkeep"));
+            * (1 + Timed("upkeep"))
+            * StrategyUpkeepMul;
 
         int salaries = 0;
         foreach (var kv in State.Staff)
@@ -95,9 +97,9 @@ public partial class Session
     public bool BuyResource(string id, int qty)
     {
         if (State.Finished)
-            return Fail("Jocul s-a încheiat.");
+            return Fail("Jocul s-a incheiat.");
         if (PendingEvent != null)
-            return Fail("Rezolvă mai întâi evenimentul.");
+            return Fail("Rezolva mai intai evenimentul.");
         var r = Scenario.FindResource(id);
         if (r == null || qty <= 0)
             return false;
@@ -107,7 +109,7 @@ public partial class Session
             return Fail("Fonduri insuficiente.");
         int cost = (int)requestedCost;
 
-        Spend(cost, $"Cumpărat {qty} × {r.Name}");
+        Spend(cost, $"Cumparat {qty} x {r.Name}");
         State.Resources[id] = State.GetResource(id) + qty;
         Notice = "";
         Changed?.Invoke();
@@ -117,9 +119,9 @@ public partial class Session
     public bool StartJob(string productId, int qty = 1, int slot = -1)
     {
         if (State.Finished)
-            return Fail("Jocul s-a încheiat.");
+            return Fail("Jocul s-a incheiat.");
         if (PendingEvent != null)
-            return Fail("Rezolvă mai întâi evenimentul.");
+            return Fail("Rezolva mai intai evenimentul.");
         var p = Scenario.FindProduct(productId);
         if (p == null || qty <= 0)
             return false;
@@ -146,7 +148,7 @@ public partial class Session
         State.Resources[p.Resource] = State.GetResource(p.Resource) - need;
         int days = JobDays(p);
         State.Jobs.Add(new Job { Slot = slot, ProductId = productId, Qty = qty, DaysLeft = days, TotalDays = days });
-        Log($"Ai început: {p.Name} × {qty} ({days} {(days == 1 ? "zi" : "zile")})");
+        Log($"Ai inceput: {p.Name} x {qty} ({days} {(days == 1 ? "zi" : "zile")})");
         Notice = "";
         Changed?.Invoke();
         return true;
@@ -155,9 +157,9 @@ public partial class Session
     public bool Sell(string productId, int qty)
     {
         if (State.Finished)
-            return Fail("Jocul s-a încheiat.");
+            return Fail("Jocul s-a incheiat.");
         if (PendingEvent != null)
-            return Fail("Rezolvă mai întâi evenimentul.");
+            return Fail("Rezolva mai intai evenimentul.");
         var p = Scenario.FindProduct(productId);
         if (p == null)
             return false;
@@ -165,12 +167,12 @@ public partial class Session
         int have = State.GetGood(productId);
         qty = Math.Min(qty, have);
         if (qty <= 0)
-            return Fail("Nu ai marfă pe stoc.");
+            return Fail("Nu ai marfa pe stoc.");
 
         int unit = SellPrice(productId);
         int total = unit * qty;
         State.Goods[productId] = have - qty;
-        Earn(total, $"Vândut {qty} × {p.Name} la {unit} {Currency}/buc");
+        Earn(total, $"Vandut {qty} x {p.Name} la {unit} {Currency}/buc");
         Notice = "";
         Changed?.Invoke();
         return true;
@@ -179,22 +181,22 @@ public partial class Session
     public bool BuyUpgrade(string id)
     {
         if (State.Finished)
-            return Fail("Jocul s-a încheiat.");
+            return Fail("Jocul s-a incheiat.");
         if (PendingEvent != null)
-            return Fail("Rezolvă mai întâi evenimentul.");
+            return Fail("Rezolva mai intai evenimentul.");
         var u = Scenario.FindUpgrade(id);
         if (u == null)
             return false;
         if (!UpgradeUnlocked(id))
-            return Fail("Cumpără mai întâi îmbunătățirea anterioară de pe hartă.");
+            return Fail("Cumpara mai intai imbunatatirea anterioara de pe harta.");
         if (State.Upgrades.Contains(id))
-            return Fail("Deja deținut.");
+            return Fail("Deja detinut.");
 
         if (u.Price > State.Balance)
             return Fail("Fonduri insuficiente.");
-        Spend(u.Price, $"Îmbunătățire: {u.Name}");
+        Spend(u.Price, $"Imbunatatire: {u.Name}");
         State.Upgrades.Add(id);
-        Log($"Ai cumpărat: {u.Name}.");
+        Log($"Ai cumparat: {u.Name}.");
         Notice = "";
         Changed?.Invoke();
         return true;
@@ -203,9 +205,9 @@ public partial class Session
     public bool Hire(string id)
     {
         if (State.Finished)
-            return Fail("Jocul s-a încheiat.");
+            return Fail("Jocul s-a incheiat.");
         if (PendingEvent != null)
-            return Fail("Rezolvă mai întâi evenimentul.");
+            return Fail("Rezolva mai intai evenimentul.");
         var s = Scenario.FindStaff(id);
         if (s == null)
             return false;
@@ -214,7 +216,7 @@ public partial class Session
 
         Spend(s.Salary, $"Angajat: {s.Name} (avans)");
         State.Staff[id] = State.GetStaff(id) + 1;
-        Log($"Ai angajat: {s.Name} ({State.GetStaff(id)} bucăți, {s.Salary} {Currency}/zi).");
+        Log($"Ai angajat: {s.Name} ({State.GetStaff(id)} bucati, {s.Salary} {Currency}/zi).");
         Notice = "";
         Changed?.Invoke();
         return true;
@@ -223,9 +225,9 @@ public partial class Session
     public bool Fire(string id)
     {
         if (State.Finished)
-            return Fail("Jocul s-a încheiat.");
+            return Fail("Jocul s-a incheiat.");
         if (PendingEvent != null)
-            return Fail("Rezolvă mai întâi evenimentul.");
+            return Fail("Rezolva mai intai evenimentul.");
         var s = Scenario.FindStaff(id);
         if (s == null || State.GetStaff(id) <= 0)
             return false;
@@ -282,13 +284,13 @@ public partial class Session
         {
             int unit = SellPrice(p.Id);
             int total = unit * j.Qty;
-            Earn(total, $"Contract livrat: {p.Name} × {j.Qty}");
+            Earn(total, $"Contract livrat: {p.Name} x {j.Qty}");
         }
         else
         {
             int amount = JobYield(p) * j.Qty;
             State.Goods[p.Id] = State.GetGood(p.Id) + amount;
-            Log($"Recoltă gata: +{amount} {p.Name} pe stoc.");
+            Log($"Recolta gata: +{amount} {p.Name} pe stoc.");
         }
     }
 

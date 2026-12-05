@@ -73,6 +73,11 @@ public static class SaveGame
                 (st.PendingEventId != "" && !content.Events.Exists(e => e.Id == st.PendingEventId &&
                     (e.Scenario == "any" || e.Scenario == st.ScenarioId))))
                 throw new JsonException();
+            st.StrategyId ??= "";
+            if (st.StrategyId.Length != 0 && !Session.IsKnownStrategy(st.StrategyId))
+                throw new JsonException();
+            if (!Session.ValidateCompetitorState(content, st))
+                throw new JsonException();
             if (!st.Finished && st.DifficultyId == "hard" && st.DayLimit == 10)
                 st.DayLimit = content.Config.DaysFor("hard");
             return Session.Restore(content, st);

@@ -10,6 +10,8 @@ public static partial class Locale
 {
     static Locale()
     {
+        AddStrategyStrings();
+        AddCompetitorStrings();
         Add("CONSTRUIEȘTE CEVA AL TĂU", "СОЗДАЙ ЧТО-ТО СВОЁ", "BUILD SOMETHING OF YOUR OWN");
         Add("De la prima idee\nla o afacere în creștere.", "От первой идеи\nдо растущего бизнеса.", "From the first idea\nto a growing business.");
         Add("Planifică. Produce. Dezvoltă. Fiecare zi este o decizie.", "Планируй. Производи. Развивай. Каждый день - решение.", "Plan. Produce. Grow. Every day is a decision.");

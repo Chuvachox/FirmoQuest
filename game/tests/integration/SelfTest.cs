@@ -5,7 +5,7 @@ namespace BusinessSim;
 
 // Executa verificarile comune ale economiei si mecanicilor jocului.
 
-public static class SelfTest
+public static partial class SelfTest
 {
     private static int _failed;
     private static int _passed;
@@ -35,6 +35,8 @@ public static class SelfTest
         TestEvents(c);
         CampaignTest.Run(c, Check);
         DevelopmentTest.Run(c, Check);
+        StrategiesTest.Run(c, Check);
+        TestCompetitors(c);
         DisplayTest.Run(Check);
         LocalizationTest.Run(c, Check);
         UpdateTest.Run(Check);

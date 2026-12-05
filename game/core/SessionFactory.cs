@@ -25,7 +25,7 @@ public partial class Session
     public int DayLimit => State.DayLimit;
     public string Currency => Config.Currency;
 
-    public static Session NewGame(Content content, string scenarioId, string difficultyId, int? randomSeed = null)
+    public static Session NewGame(Content content, string scenarioId, string difficultyId, int? randomSeed = null, bool competitorsEnabled = false)
     {
         var session = new Session(randomSeed)
         {
@@ -46,6 +46,8 @@ public partial class Session
             LoanLeft = difficulty.Loan,
             LoanInstallment = difficulty.LoanInstallment,
         };
+
+        session.InitCompetitors(competitorsEnabled);
 
         session.Log($"Ai început afacerea „{session.Scenario.Name}” pe dificultatea {difficulty.Label}.");
         if (difficulty.Grant > 0)
